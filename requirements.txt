@@ -1,0 +1,26 @@
+# Core AI Framework
+pydantic-ai[openai]
+pydantic>=2.0
+python-dotenv
+
+# Web Server & API
+fastapi
+uvicorn[standard]
+python-multipart
+
+# Database & Persistence (SQL)
+sqlalchemy
+aiosqlite
+
+# Vector Database (Memory)
+chromadb
+
+# Financial APIs & Data
+twelvedata
+websocket-client
+numpy
+pandas
+
+# Observability & Reliability (Optional but recommended)
+logfire
+dbos

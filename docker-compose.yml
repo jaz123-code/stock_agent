@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  agent-api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:////app/data/stocks.db
+      - CHROMA_HOST=vector-db
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - TAVILY_API_KEY=${TAVILY_API_KEY} # New key for research
+    volumes:
+      - sqlite_data:/app/data
+    restart: always
+    # We remove the complex health check logic for today to stop the crashing
+    depends_on:
+      - vector-db
+
+  vector-db:
+    image: chromadb/chroma:latest
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    restart: always
+
+volumes:
+  sqlite_data:
+  chroma_data:
