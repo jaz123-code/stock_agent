@@ -1,12 +1,15 @@
-from sqlalchemy import Column, String, Float, Integer
+from sqlalchemy import Column, String, Float, Integer, DateTime
 from models.chat import Base
-
-class portfolio(Base):
-    __tablename__="portfolio_holdings"
+import datetime
+class position(Base):
+    __tablename__="paper_positions"
 
     id=Column(Integer, primary_key=True)
-    ticker=Column(Integer, unique=True)
-    shares=Column(Integer, default=0)
-    average_buy_price=Column(Float)
+    ticker=Column(String)
+    quantity=Column(Integer)
+    avg_price=Column(Float)
+    opened_at=Column(DateTime, default=datetime.datetime.now)
+    status=Column(String, default="OPEN")
 
     
+

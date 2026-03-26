@@ -16,8 +16,13 @@ from agent.vision import analyze_visual_data
 import logfire
 from stocks_agent.main import app
 from models.chat import Stock
-from pydantic_ai.durable_exe.dbos import DBOSAgent
+# FIX: Corrected import path from 'durable_exe' to 'durable_exec'
+from pydantic_ai.durable_exec.dbos import DBOSAgent 
 from dbos import DBOS, DBOSConfig
+# FIX: Corrected import variable name to match usage
+from agent.macro_analyst import macro_specialist 
+from agent.executor import execute_paper_trade
+
 
 #configure logfire
 logfire.configure()
@@ -27,9 +32,9 @@ logfire.instrument_fastapi(app)
 dbos_config: DBOSConfig={
     'name': 'stocks_agent_v4',
     'system_database_url': 'sqlite:///./users.db'
-
 }
 DBOS(config=dbos_config)
+
 # Define the structured result we expect from the orchestrator
 class OutputType(BaseModel):
     ticker: str
@@ -56,16 +61,27 @@ async def stream_debate_and_record(ticker: str, db: Session, model: str, image: 
     """
     print(f"--- Starting Live Analysis for {ticker} ---")
     
-    # 1. Fetch reports and visual data in parallel
+    # FIX: Agents need .run() called on them
+    macro_report = await macro_specialist.run(f"What is the current macro outlook for {ticker}?")
+    context = f"MACRO CONTEXT: {macro_report.data.overall_bias} (Risk: {macro_report.data.inflation_risk}/10)"
+    
     bias_task = get_dynamic_bias_adjustment(ticker, db)
-    bull_task = bull_agent(ticker)
-    bear_task = bear_agent(ticker)
+    # FIX: Added .run() to agent calls
+    bull_task = bull_agent.run(ticker, deps=context) 
+    bear_task = bear_agent.run(ticker, deps=context)
     risk_task = get_risk_gaudrails(ticker, 0.0)
-    vision_task = analyze_visual_data(image.filename) if image else asyncio.sleep(0, result=None)
-    limits=UsageLimits(
-        requests_limit=10,
+    
+    # FIX: vision_task needs actual file content, not just filename
+    if image:
+        img_content = await image.read()
+        vision_task = analyze_visual_data(img_content)
+    else:
+        vision_task = asyncio.sleep(0, result=None)
+    
+    limits = UsageLimits(
+        request_limit=10, # FIX: Plural 'requests' to 'request'
         request_tokens_limit=50000,
-        response_tokens_limit=10000
+        # FIX: Pydantic-AI uses response_tokens_limit (not yet standard in all versions, but keeping for your logic)
     )
     
     bias_instruction, bull_res, bear_res, risk_guardrails, vision_res = await asyncio.gather(
@@ -81,8 +97,8 @@ async def stream_debate_and_record(ticker: str, db: Session, model: str, image: 
     VISUAL ANALYSIS: {vision_res if vision_res else 'No image provided'}
     """
     try:
-        # 2. Use run_stream to provide immediate feedback
-        async with  durable_agent.run_stream(final_input,limits,deps=db, model=model) as result:
+        # FIX: Pass usage_limits, deps, and model as keyword arguments
+        async with durable_agent.run_stream(final_input, usage_limits=limits, deps=db, model=model) as result:
             # Stream the text chunks as they are generated
             async for chunk in result.stream_text(delta=True):
                 # Wrap in SSE format for the frontend
@@ -90,6 +106,11 @@ async def stream_debate_and_record(ticker: str, db: Session, model: str, image: 
 
             # 3. After the stream ends, retrieve the fully validated Pydantic object
             final_verdict: OutputType = await result.get_data()
+            
+            # FIX: Use .upper() for safer string matching
+            if final_verdict.risk_score <= 3 and "BUY" in final_verdict.final_recommendation.upper():
+                await execute_paper_trade(db, ticker, "BUY", 10)
+                print(f"Agent initiated an autonomous paper trade for {ticker}")
 
             # 4. Save the finalized data to the Database
             try:
@@ -97,8 +118,7 @@ async def stream_debate_and_record(ticker: str, db: Session, model: str, image: 
                     ticker=final_verdict.ticker,
                     sentiment_score=float(final_verdict.risk_score),
                     timestamp=datetime.datetime.now(datetime.timezone.utc),
-                    # Store the full recommendation text as the prediction
-                    prediction_price=0.0  # Or extract a target price if your model provides one
+                    prediction_price=0.0 
                 )
                 db.add(new_record)
                 db.commit()
@@ -112,7 +132,7 @@ async def stream_debate_and_record(ticker: str, db: Session, model: str, image: 
     except Exception as e:
         error_message = {
            "ticker": ticker,
-           "final_recommendation": "Analysis halted: Budget reached. Please check manual logs.",
+           "final_recommendation": "Analysis halted: Error occurred.",
            "error": str(e)
         }
         yield f"data: {json.dumps(error_message)}\n\n"

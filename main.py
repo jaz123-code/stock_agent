@@ -13,11 +13,14 @@ from chromadb.config import settings
 from agent.main import stream_debate_and_record, OutputType
 from models.enigin import get_db, engine
 from models.chat import Stock, Base
+from contextlib import asynccontextmanager
+from agent.watchdog import monitor_watchlist
+import asyncio
 
 # Initialize Database Tables
 Base.metadata.create_all(engine)
 
-app = FastAPI(title="AI Stock Market Agent - 2026 Edition")
+app = FastAPI(title="AI Stock Market Agent - 2026 Edition", lifespan=lifespan)
 
 class Query(BaseModel):
     stock: str
@@ -92,3 +95,12 @@ def get_vector_client():
             time.sleep(3)
     raise Exception('Could not connect to vector db after 30 seconds')
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    watchlist=["DXY", "NVD", "TSLA"]
+
+    task=asyncio.create_task(monitor_watchlist(next(get_db()), watchlist))
+    yield
+
+    task.cancel()
+app = FastAPI(title="AI Stock Market Agent - 2026 Edition", lifespan=lifespan)

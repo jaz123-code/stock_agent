@@ -18,9 +18,10 @@ load_dotenv()
 class InputType(BaseModel):
     query: str
 
-async def bull_agent(ticker: str, image: File = None):
+async def bull_agent(ticker: str, image: File = None, context: str = None3):
     agent=Agent(
         'openai:gpt-4o-mini',
+        context=context,
         system_prompt="You are a 'Bull' Market Analyst. Your job is to find the most optimistic, growth-oriented reasons to invest in a stock.",
         tools=[market_live, finnhub_news_stream, finnhub_press_conferences, analyze_visual_data, perform_deep_research]
     )

@@ -13,9 +13,10 @@ class InputType(BaseModel):
     query: str
 
 
-async def bear_agent(ticker: str, image: File=None)-> dict:
+async def bear_agent(ticker: str, image: File=None, context: str=None)-> dict:
     agent=Agent(
         'openai:gpt-4o-mini',
+        context=context,
         system_prompt="You are a 'Bear' Market Skeptic. Your job is to find risks, overvaluations, and potential pitfalls for any stock.",
         tools=[market_live, finnhub_news_stream, finnhub_press_conferences, get_technical_indicators, analyze_visual_data,perform_deep_research]
 
